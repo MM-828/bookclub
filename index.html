@@ -60,7 +60,13 @@ header{background:var(--band);color:var(--bandInk);padding:calc(18px + env(safe-
 .top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 header h1{font-size:clamp(30px,8vw,44px);letter-spacing:-.01em}
 .stats{margin:6px 0 0;color:#cfe0d6;font-size:15px}
-.who{background:none;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:8px 12px;font-size:14px;white-space:nowrap;min-height:40px}
+.nextUp>button{display:flex;gap:12px;align-items:center;margin-top:12px;background:rgba(255,255,255,.1);border:0;color:#fff;border-radius:14px;padding:10px 16px 10px 10px;text-align:start;width:100%;max-width:520px}
+.nextUp .cv,.nextUp .spine{width:44px;height:66px;font-size:7px;box-shadow:none}
+.nextUp small{display:block;color:#cfe0d6;font-size:13px}
+.nextUp strong{display:block;font:600 18px/1.2 Fraunces,Georgia,serif;margin:1px 0 3px}
+.nextUp .when{display:block;font-size:14px}
+.nextUp .add{color:var(--acc)}
+.who{flex:none;background:none;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:6px 12px;font-size:14px;line-height:1.2;white-space:nowrap;min-height:36px;max-width:34vw;overflow:hidden;text-overflow:ellipsis}
 .surprise{display:inline-flex;align-items:center;gap:8px;margin-top:14px;background:rgba(255,255,255,.1);border:0;color:#fff;border-radius:999px;padding:9px 14px;font-size:14px;min-height:40px}
 .tabs{display:flex;gap:4px;margin-top:16px;overflow-x:auto;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
@@ -76,7 +82,7 @@ header h1{font-size:clamp(30px,8vw,44px);letter-spacing:-.01em}
     <div class="top">
       <div>
         <h1 id="clubName">Book Club</h1>
-        <p class="stats" id="stats">&nbsp;</p>
+        <div class="nextUp" id="nextUp"><p class="stats">&nbsp;</p></div>
       </div>
       <button class="who" id="whoBtn" type="button">Hi</button>
     </div>
@@ -225,12 +231,18 @@ textarea.in{min-height:70px;resize:vertical}
     </div>
 
     <div class="two">
-      <div><label for="fBy">Suggested by</label><input id="fBy" class="in" list="people" dir="auto" maxlength="60"></div>
+      <div><label for="fBy">Suggested by <span class="muted" style="font-weight:400">(optional)</span></label><input id="fBy" class="in" list="people" dir="auto" maxlength="60"></div>
       <div><label for="fOn">Suggested on</label><input id="fOn" class="in" type="date"></div>
     </div>
     <div id="readRow" hidden>
       <label for="fReadOn">We read it in</label>
       <input id="fReadOn" class="in" type="date">
+    </div>
+    <div id="meetRow" hidden>
+      <label for="fMeet">Meeting date &amp; time</label>
+      <input id="fMeet" class="in" type="datetime-local">
+      <label for="fWhere">Where</label>
+      <input id="fWhere" class="in" dir="auto" maxlength="120" placeholder="Dana’s place, Zoom, the café…">
     </div>
     <datalist id="people"></datalist>
 
@@ -288,6 +300,9 @@ const LS = {
 };
 const pad = n => String(n).padStart(2,'0');
 const today = () => { const d = new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); };
+const fmtMeet = s => { const [d,t] = s.split('T'); const [y,m,dd] = d.split('-').map(Number); const [h,mi] = (t || '').split(':').map(Number);
+  const dt = new Date(y, m-1, dd, h || 0, mi || 0);
+  return dt.toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'}) + (t ? ', ' + dt.toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit'}) : ''); };
 const fmtDate = s => { if(!s) return ''; const [y,m,d] = s.split('-').map(Number); return new Date(y,m-1,d||1).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}); };
 const STATUS = {suggested:'Suggested', next:'Up next', read:'Read', fun:'Fun reads'};
 const httpsOnly = u => /^https:\/\//i.test(u||'') ? u : '';
@@ -384,8 +399,9 @@ $('#gateForm').addEventListener('submit', e => {
   updateWho();
   if(!store || changedPass){ S.loaded = false; S.books = []; render(); connect(pass); }
 });
-function updateWho(){ $('#whoBtn').textContent = S.me ? 'Hi, ' + S.me : 'Sign in'; }
+function updateWho(){ const w = $('#whoBtn'); w.textContent = S.me || 'Sign in'; w.title = S.me ? 'Signed in as ' + S.me + '. Tap to change.' : ''; w.setAttribute('aria-label', w.title || 'Sign in'); }
 $('#whoBtn').addEventListener('click', showGate);
+$('#nextUp').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if(b) openEdit(b.dataset.id); });
 
 /* ---------- rendering ---------- */
 function hue(s){ let h = 0; for(const c of String(s)) h = (h*31 + c.charCodeAt(0)) % 360; return h; }
@@ -423,17 +439,18 @@ function filtered(){
 function cardHTML(b){
   const st = b.status || 'suggested';
   const badge = S.tab === 'all' || st !== S.tab ? `<span class="badge ${st}">${STATUS[st]}</span>` : '';
-  const by = b.suggestedBy ? `Suggested by <b dir="auto">${esc(b.suggestedBy)}</b>` : 'Suggested';
-  const on = b.suggestedOn ? ' · ' + esc(fmtDate(b.suggestedOn)) : '';
+  const by = b.suggestedBy ? `Suggested by <b dir="auto">${esc(b.suggestedBy)}</b>` : (b.suggestedOn ? 'Added' : '');
+  const on = b.suggestedOn ? (b.suggestedBy ? ' · ' : ' ') + esc(fmtDate(b.suggestedOn)) : '';
+  const mt = st === 'next' && b.meetOn ? `<br>Meeting ${esc(fmtMeet(b.meetOn))}${b.meetWhere ? ' · <span dir="auto">' + esc(b.meetWhere) + '</span>' : ''}` : '';
   const rd = st === 'read' && b.readOn ? `<br>Read ${esc(fmtDate(b.readOn))}` : '';
   const tags = (b.tags || []).length ? `<div class="tg">${b.tags.map(t => `<span dir="auto">${esc(t)}</span>`).join('')}</div>` : '';
-  const nx = {suggested:['next','Up next →'], next:['read','✓ We read it'], fun:['suggested','Suggest for club →']}[st];
+  const nx = {suggested:['next','Move to Up next →'], next:['read','Move to Read →'], fun:['suggested','Suggest for club →']}[st];
   return `<article class="book" data-id="${esc(b.id)}"><button class="open" type="button" aria-label="Edit ${esc(b.title)}">
     ${coverHTML(b)}
     <div class="bm">
       <h3 dir="auto">${badge}${esc(b.title)}</h3>
       ${b.authors ? `<p class="au" dir="auto">${esc(b.authors)}</p>` : ''}
-      <p class="by">${by}${on}${rd}</p>
+      <p class="by">${by}${on}${rd}${mt}</p>
       ${b.context ? `<p class="ctx" dir="auto">${esc(b.context)}</p>` : ''}
       ${tags}
     </div>
@@ -456,9 +473,16 @@ function render(){
     t.setAttribute('aria-selected', t.dataset.tab === S.tab);
     t.querySelector('b').textContent = counts[t.dataset.tab] || '';
   });
-  $('#stats').textContent = S.loaded
-    ? (S.books.length ? `${counts.suggested + counts.next} on the wish list · ${counts.read} read together` + (counts.fun ? ` · ${counts.fun} fun read${counts.fun === 1 ? '' : 's'}` : '') : 'Nothing here yet')
-    : 'Loading…';
+  const ups = S.books.filter(b => b.status === 'next').sort((a,b) => (a.meetOn || '9999').localeCompare(b.meetOn || '9999'));
+  const nu = $('#nextUp');
+  if(!S.loaded) nu.innerHTML = '<p class="stats">Loading…</p>';
+  else if(!ups.length) nu.innerHTML = `<p class="stats">${counts.suggested ? 'No pick yet. Try “Pick one for us”, then move it to Up next.' : 'Nothing here yet. Suggest the first book!'}</p>`;
+  else {
+    const b = ups[0];
+    const when = b.meetOn ? esc(fmtMeet(b.meetOn)) : '<span class="add">Add meeting date & place</span>';
+    const where = b.meetWhere ? ` · <span dir="auto">${esc(b.meetWhere)}</span>` : (b.meetOn ? ' · <span class="add">add place</span>' : '');
+    nu.innerHTML = `<button type="button" data-id="${esc(b.id)}">${coverHTML(b)}<span><small>Next pick${ups.length > 1 ? ` (+${ups.length - 1} more up next)` : ''}</small><strong dir="auto">${esc(b.title)}</strong><span class="when">${when}${where}</span></span></button>`;
+  }
 
   const people = allPeople();
   const psel = $('#person');
@@ -488,7 +512,7 @@ function render(){
     empty.hidden = false;
     const filt = S.q.trim() || S.person || S.tags.size;
     empty.innerHTML = filt ? '<h2>Nothing matches</h2><p>Try another tab, or clear the search and tags.</p>'
-      : `<h2>Nothing in ${esc(S.tab === 'all' ? 'the list' : STATUS[S.tab])} right now</h2><p>${S.tab === 'read' ? 'Books land here when you tap “We read it”.' : S.tab === 'fun' ? 'Loved a book that isn’t for book club? Add it here with “Suggest a book”.' : 'Tap “Suggest a book” to add one.'}</p>`;
+      : `<h2>Nothing in ${esc(S.tab === 'all' ? 'the list' : STATUS[S.tab])} right now</h2><p>${S.tab === 'read' ? 'Books land here when you tap “Move to Read”.' : S.tab === 'fun' ? 'Loved a book that isn’t for book club? Add it here with “Suggest a book”.' : 'Tap “Suggest a book” to add one.'}</p>`;
   }
   else empty.hidden = true;
 }
@@ -509,8 +533,9 @@ async function move(id, to){
   const b = S.books.find(x => x.id === id); if(!b || !store) return;
   const prev = {status: b.status || 'suggested', readOn: b.readOn || ''};
   try{
-    await store.update(id, {status: to, readOn: to === 'read' ? (b.readOn || today()) : ''});
-    toast(to === 'read' ? 'Moved to Read (dated today, tap the book to change)' : 'Moved to ' + STATUS[to], 'Undo', () => store.update(id, prev).catch(err => toast(friendlyError(err))));
+    const rd = to === 'read' ? (b.readOn || (b.meetOn || '').slice(0,10) || today()) : '';
+    await store.update(id, {status: to, readOn: rd});
+    toast(to === 'read' ? `Moved to Read (${fmtDate(rd)}, tap the book to change)` : 'Moved to ' + STATUS[to], 'Undo', () => store.update(id, prev).catch(err => toast(friendlyError(err))));
   }catch(err){ toast(friendlyError(err)); }
 }
 
@@ -523,7 +548,7 @@ $('#surprise').addEventListener('click', () => {
   const b = pool[Math.floor(Math.random() * pool.length)];
   const el = [...document.querySelectorAll('.book')].find(x => x.dataset.id === b.id);
   if(el){ el.classList.remove('pick'); void el.offsetWidth; el.classList.add('pick'); el.scrollIntoView({behavior:'smooth', block:'center'}); }
-  toast('How about “' + b.title + '”? Tap “Up next” if the club agrees.');
+  toast('How about “' + b.title + '”? Tap “Move to Up next” if the club agrees.');
 });
 
 let toastT;
@@ -626,7 +651,7 @@ $('#changeCover').addEventListener('click', () => {
 $('#manualBtn').addEventListener('click', () => fillForm({title: $('#sIn').value.trim(), authors:'', cover:'', year:''}, true));
 
 /* form */
-function setStatus(v){ document.querySelectorAll('[name=fStatus]').forEach(r => r.checked = r.value === v); $('#readRow').hidden = v !== 'read'; if(v === 'read' && !$('#fReadOn').value) $('#fReadOn').value = today(); }
+function setStatus(v){ document.querySelectorAll('[name=fStatus]').forEach(r => r.checked = r.value === v); $('#readRow').hidden = v !== 'read'; $('#meetRow').hidden = v !== 'next'; if(v === 'read' && !$('#fReadOn').value) $('#fReadOn').value = ($('#fMeet').value || '').slice(0,10) || today(); }
 document.querySelectorAll('[name=fStatus]').forEach(r => r.addEventListener('change', () => setStatus(r.value)));
 function drawCover(){ $('#fCover').innerHTML = coverHTML({title: $('#fTitle').value || '?', cover: formCover}); }
 $('#fTitle').addEventListener('input', () => { if(!formCover) drawCover(); });
@@ -659,6 +684,8 @@ function fillForm(b, isManual, existing){
   $('#fReadOn').value = existing ? (existing.readOn || '') : '';
   $('#fCtx').value = existing ? (existing.context || '') : '';
   $('#fNotes').value = existing ? (existing.notes || '') : '';
+  $('#fMeet').value = existing ? (existing.meetOn || '') : '';
+  $('#fWhere').value = existing ? (existing.meetWhere || '') : '';
   formTags = existing ? [...(existing.tags || [])] : [];
   setStatus(existing ? (existing.status || 'suggested') : (['next','read','fun'].includes(S.tab) ? S.tab : 'suggested'));
   $('#fHead').textContent = existing ? 'Edit book' : 'Suggest a book';
@@ -684,9 +711,10 @@ $('#pForm').addEventListener('submit', async e => {
   const status = document.querySelector('[name=fStatus]:checked').value;
   const d = {
     title: $('#fTitle').value.trim(), authors: $('#fAuthor').value.trim(), cover: formCover, year: formYear,
-    status, suggestedBy: $('#fBy').value.trim() || S.me, suggestedOn: $('#fOn').value || today(),
+    status, suggestedBy: $('#fBy').value.trim(), suggestedOn: $('#fOn').value || today(),
     readOn: status === 'read' ? ($('#fReadOn').value || today()) : '',
-    context: $('#fCtx').value.trim(), tags: formTags.slice(), notes: $('#fNotes').value.trim()
+    context: $('#fCtx').value.trim(), tags: formTags.slice(), notes: $('#fNotes').value.trim(),
+    meetOn: $('#fMeet').value || '', meetWhere: $('#fWhere').value.trim()
   };
   if(!d.title){ $('#fTitle').focus(); return; }
   if(!store){ toast('Still connecting… try again in a moment.'); return; }
