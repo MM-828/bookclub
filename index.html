@@ -459,9 +459,9 @@ function cardHTML(b){
   </button>${nx ? `<div class="mv"><button type="button" data-move="${nx[0]}">${nx[1]}</button></div>` : ''}</article>`;
 }
 
-function allTags(){
+function allTags(list){
   const m = new Map();
-  S.books.forEach(b => (b.tags || []).forEach(t => m.set(t, (m.get(t) || 0) + 1)));
+  (list || S.books).forEach(b => (b.tags || []).forEach(t => m.set(t, (m.get(t) || 0) + 1)));
   return [...m.entries()].sort((a,b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 function allPeople(){
@@ -497,7 +497,7 @@ function render(){
   }
   $('#people').innerHTML = people.map(p => `<option value="${esc(p)}">`).join('');
 
-  const tags = allTags();
+  const tags = allTags(S.tab === 'all' ? S.books : S.books.filter(b => (b.status || 'suggested') === S.tab));
   [...S.tags].forEach(t => { if(!tags.some(([x]) => x === t)) S.tags.delete(t); });
   $('#tagFilter').innerHTML = tags.map(([t,n]) => `<button type="button" class="chip" data-tag="${esc(t)}" aria-pressed="${S.tags.has(t)}" dir="auto">${esc(t)}<i>${n}</i></button>`).join('');
   $('#tagFilter').hidden = !tags.length;
