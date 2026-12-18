@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jersey Mama Book Club</title>
+<meta name="theme-color" content="#143d2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Jersey Mama">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23143d2e'/%3E%3Crect x='14' y='14' width='9' height='36' rx='2' fill='%23f4b400'/%3E%3Crect x='26' y='18' width='9' height='32' rx='2' fill='%23ffffff'/%3E%3Crect x='38' y='12' width='11' height='38' rx='2' fill='%23e9785b' transform='rotate(8 43 31)'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+<!-- ============================================================
+     SETTINGS: the only part you (or Claude) need to edit.
+     The Firebase settings below are not secret: they only say
+     which database to talk to. Your club password is NOT stored
+     in this file.
+     ============================================================ -->
+<script>
+window.CONFIG = {
+  clubName: "Jersey Mama Book Club",
+  // Paste the firebaseConfig from Firebase here, e.g.
+  // { apiKey: "...", authDomain: "...", projectId: "...", appId: "..." }
+  firebase: {
+    apiKey: "AIzaSyCyim9DY5IJaHqoWIjgcbJe4ADoYMSlkTA",
+    authDomain: "jersey-mama-book-club.firebaseapp.com",
+    projectId: "jersey-mama-book-club",
+    storageBucket: "jersey-mama-book-club.firebasestorage.app",
+    messagingSenderId: "1071489629087",
+    appId: "1:1071489629087:web:026d0852b466e75ba85baa"
+  },
+  // Optional free Google Books API key (better search, incl. Hebrew)
+  googleBooksKey: ""
+};
+</script>
+
+<style>
+:root{--bg:#ffffff;--card:#ffffff;--ink:#17201b;--muted:#5d6a63;--line:#e3e8e4;--chip:#edf3ee;--band:#143d2e;--bandInk:#ffffff;--acc:#f4b400;--accInk:#1b1400;--coral:#e9785b;--shadow:0 1px 2px rgba(0,0,0,.06),0 6px 20px rgba(20,61,46,.08)}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1512;--card:#16201b;--ink:#e8eee9;--muted:#9aa9a1;--line:#26332c;--chip:#1e2b24;--band:#0a2a1e;--shadow:0 1px 2px rgba(0,0,0,.4)}}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:600;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.muted{color:var(--muted)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--band);color:var(--bandInk);padding:calc(18px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left))}
+.hwrap{max-width:1000px;margin:0 auto}
+.top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+header h1{font-size:clamp(30px,8vw,44px);letter-spacing:-.01em}
+.stats{margin:6px 0 0;color:#cfe0d6;font-size:15px}
+.who{background:none;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:8px 12px;font-size:14px;white-space:nowrap;min-height:40px}
+.surprise{display:inline-flex;align-items:center;gap:8px;margin-top:14px;background:rgba(255,255,255,.1);border:0;color:#fff;border-radius:999px;padding:9px 14px;font-size:14px;min-height:40px}
+.tabs{display:flex;gap:4px;margin-top:16px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;background:none;border:0;color:#cfe0d6;padding:12px 14px 13px;font-weight:600;font-size:15px;border-radius:12px 12px 0 0}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.tab b{font-weight:500;opacity:.7;margin-left:4px}
+.demo{background:var(--acc);color:var(--accInk);font-size:14px;padding:8px 18px;text-align:center}
+</style>
+<header>
+  <div class="hwrap">
+    <div class="top">
+      <div>
+        <h1 id="clubName">Book Club</h1>
+        <p class="stats" id="stats">&nbsp;</p>
+      </div>
+      <button class="who" id="whoBtn" type="button">Hi</button>
+    </div>
+    <button class="surprise" id="surprise" type="button">🎲 Pick one for us</button>
+    <div class="tabs" role="tablist" id="tabs">
+      <button class="tab" role="tab" data-tab="suggested">Suggested<b></b></button>
+      <button class="tab" role="tab" data-tab="next">Up next<b></b></button>
+      <button class="tab" role="tab" data-tab="read">Read<b></b></button>
+      <button class="tab" role="tab" data-tab="all">All<b></b></button>
+    </div>
+  </div>
+</header>
+<div class="demo" id="demo" hidden>Preview mode: books are saved only on this device until the club database is connected.</div>
+
+<style>
+.controls{max-width:1000px;margin:0 auto;padding:16px max(18px,env(safe-area-inset-left)) 4px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.search{flex:1 1 220px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:11px 14px;font-size:16px;min-height:46px}
+.sel{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;font-size:15px;min-height:46px;flex:1 1 130px;max-width:220px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid transparent;background:var(--chip);color:var(--ink);border-radius:999px;padding:7px 12px;font-size:14px;min-height:36px}
+.chip[aria-pressed=true]{background:var(--band);color:#fff}
+.chip i{font-style:normal;opacity:.6;margin-left:4px}
+</style>
+<section class="controls" aria-label="Filters">
+  <div class="row">
+    <input id="q" class="search" type="search" placeholder="Search titles, authors, notes…" dir="auto" autocomplete="off">
+    <select id="person" class="sel" aria-label="Suggested by"><option value="">Anyone</option></select>
+    <select id="sort" class="sel" aria-label="Sort">
+      <option value="new">Newest first</option>
+      <option value="old">Oldest first</option>
+      <option value="read">Recently read</option>
+      <option value="title">Title A–Z</option>
+    </select>
+  </div>
+  <div class="chips" id="tagFilter" aria-label="Filter by tag"></div>
+</section>
+
+<style>
+main{max-width:1000px;margin:0 auto;padding:8px max(18px,env(safe-area-inset-left)) calc(110px + env(safe-area-inset-bottom))}
+.list{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+@media (min-width:760px){.list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.book{display:flex;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:var(--shadow);text-align:start;width:100%;align-items:flex-start;transition:transform .15s}
+.book:active{transform:scale(.99)}
+.book.pick{animation:pick 1.6s ease 2}
+@keyframes pick{50%{box-shadow:0 0 0 4px var(--acc)}}
+.cv{flex:none;width:74px;height:110px;border-radius:6px;object-fit:cover;background:var(--chip);box-shadow:2px 2px 0 rgba(0,0,0,.08)}
+.spine{flex:none;width:74px;height:110px;border-radius:6px;background:hsl(var(--h) 45% 38%);color:#fff;display:flex;align-items:center;justify-content:center;padding:8px;text-align:center;font:600 11px/1.2 Fraunces,Georgia,serif;overflow:hidden;box-shadow:inset -6px 0 0 rgba(0,0,0,.15)}
+.spine span{hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.bm{flex:1}
+.bm h3{font-size:18px;margin-bottom:2px}
+.au{margin:0;color:var(--muted);font-size:14px}
+.by{margin:6px 0 0;font-size:13px;color:var(--muted)}
+.by b{color:var(--ink);font-weight:600}
+.ctx{margin:6px 0 0;font-size:14px}
+.badge{display:inline-block;vertical-align:3px;font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:600;border-radius:6px;padding:1px 7px;margin-right:6px;background:var(--chip)}
+.badge.read{background:#d6efe0;color:#0f5132}
+.badge.next{background:#fff1c2;color:#5c4400}
+@media (prefers-color-scheme:dark){.badge.read{background:#1d4430;color:#bfe8cf}.badge.next{background:#4a3c08;color:#ffe9a3}}
+.tg{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.tg span{font-size:12px;background:var(--chip);border-radius:999px;padding:2px 9px}
+.empty{text-align:center;padding:48px 16px;color:var(--muted)}
+.empty h2{color:var(--ink);font-size:24px;margin-bottom:6px}
+.fab{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));background:var(--acc);color:var(--accInk);border:0;border-radius:999px;padding:15px 22px;font-weight:600;font-size:16px;box-shadow:0 8px 24px rgba(0,0,0,.25);min-height:54px}
+.toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;max-width:90vw;z-index:50}
+</style>
+<main>
+  <div class="list" id="list"></div>
+  <div class="empty" id="empty" hidden></div>
+</main>
+<button class="fab" id="addBtn" type="button">＋ Suggest a book</button>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<style>
+dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:100%;max-width:640px;max-height:92vh;max-height:92dvh;margin:auto auto 0;border-radius:20px 20px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.3)}
+@media (min-width:700px){dialog{margin:auto;border-radius:20px}}
+dialog::backdrop{background:rgba(5,20,14,.55)}
+.pane{padding:18px 18px calc(22px + env(safe-area-inset-bottom))}
+.sh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.sh h2{font-size:24px}
+.x{background:var(--chip);border:0;border-radius:999px;width:40px;height:40px;font-size:22px;line-height:1}
+.res{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}
+.res button{display:flex;gap:12px;align-items:center;width:100%;text-align:start;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px}
+.res .cv,.res .spine{width:46px;height:68px;font-size:9px}
+.res strong{display:block;font-weight:600}
+.res small{color:var(--muted)}
+.link{background:none;border:0;color:var(--ink);text-decoration:underline;padding:10px 0;font-size:15px}
+label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
+.in{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:11px 13px;font-size:16px;min-height:46px}
+textarea.in{min-height:70px;resize:vertical}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.picked{display:flex;gap:14px;align-items:center}
+.picked .cv,.picked .spine{width:64px;height:96px}
+.seg{display:flex;background:var(--chip);border-radius:12px;padding:4px;gap:4px}
+.seg label{flex:1;margin:0;text-align:center;padding:9px 4px;border-radius:9px;font-weight:500;cursor:pointer}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){background:var(--card);box-shadow:var(--shadow);font-weight:600}
+.tagbox{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:6px 8px;min-height:46px}
+.tagbox input{flex:1 1 120px;border:0;background:none;padding:6px 4px;font-size:16px;outline:none}
+.tagbox .chip{background:var(--band);color:#fff;padding:5px 10px}
+.sug{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.sug .chip{font-size:13px;padding:5px 10px;min-height:32px}
+.acts{display:flex;gap:10px;margin-top:22px;align-items:center;flex-wrap:wrap}
+.save{flex:1;background:var(--band);color:#fff;border:0;border-radius:12px;padding:14px;font-weight:600;font-size:16px;min-height:50px}
+.del{background:none;border:1px solid var(--line);border-radius:12px;padding:13px 14px;color:#b3261e;min-height:50px}
+.del.arm{background:#b3261e;color:#fff;border-color:#b3261e}
+</style>
+<dialog id="sheet">
+  <div class="pane" id="pSearch">
+    <div class="sh"><h2>Suggest a book</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
+    <input id="sIn" class="in" type="search" placeholder="Title or author" dir="auto" autocomplete="off" enterkeyhint="search">
+    <p id="sMsg" class="muted" style="font-size:14px;margin:8px 0 0"></p>
+    <ul class="res" id="sRes"></ul>
+    <button type="button" class="link" id="manualBtn">Can't find it? Add it by hand</button>
+  </div>
+
+  <form class="pane" id="pForm" hidden>
+    <div class="sh"><h2 id="fHead">Suggest a book</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
+    <div class="picked">
+      <div id="fCover"></div>
+      <div style="flex:1">
+        <label for="fTitle" style="margin-top:0">Title</label>
+        <input id="fTitle" class="in" dir="auto" required maxlength="250">
+      </div>
+    </div>
+    <label for="fAuthor">Author</label>
+    <input id="fAuthor" class="in" dir="auto" maxlength="250">
+    <div id="coverRow" hidden>
+      <label for="fCoverUrl">Cover image link (optional)</label>
+      <input id="fCoverUrl" class="in" type="url" placeholder="https://…" inputmode="url">
+    </div>
+
+    <label>Status</label>
+    <div class="seg" role="radiogroup">
+      <label><input type="radio" name="fStatus" value="suggested" checked>Suggested</label>
+      <label><input type="radio" name="fStatus" value="next">Up next</label>
+      <label><input type="radio" name="fStatus" value="read">Read</label>
+    </div>
+
+    <div class="two">
+      <div><label for="fBy">Suggested by</label><input id="fBy" class="in" list="people" dir="auto" maxlength="60"></div>
+      <div><label for="fOn">Suggested on</label><input id="fOn" class="in" type="date"></div>
+    </div>
+    <div id="readRow" hidden>
+      <label for="fReadOn">We read it in</label>
+      <input id="fReadOn" class="in" type="date">
+    </div>
+    <datalist id="people"></datalist>
+
+    <label for="fCtx">Why / context</label>
+    <input id="fCtx" class="in" dir="auto" maxlength="300" placeholder="Came up while reading… / just a fun read">
+
+    <label for="tagIn">Tags</label>
+    <div class="tagbox" id="tagBox"><input id="tagIn" dir="auto" placeholder="Add a tag, press Enter" enterkeyhint="enter" autocomplete="off" maxlength="30"></div>
+    <div class="sug" id="tagSug"></div>
+
+    <label for="fNotes">Notes</label>
+    <textarea id="fNotes" class="in" dir="auto" maxlength="2000" placeholder="Anything else"></textarea>
+
+    <div class="acts">
+      <button type="button" class="del" id="delBtn" hidden>Remove</button>
+      <button type="submit" class="save" id="saveBtn">Add to the list</button>
+    </div>
+  </form>
+</dialog>
+
+<style>
+.gate{position:fixed;inset:0;z-index:40;background:var(--band);color:#fff;display:flex;align-items:center;justify-content:center;padding:24px}
+.gate form{width:100%;max-width:380px}
+.gate h2{font-size:38px;margin-bottom:8px}
+.gate p{color:#cfe0d6;margin:0 0 18px}
+.gate label{color:#fff}
+.gate .in{background:#fff;color:#17201b;border:0}
+.gate .save{background:var(--acc);color:var(--accInk);width:100%;margin-top:22px}
+</style>
+<div class="gate" id="gate" hidden>
+  <form id="gateForm">
+    <h2 id="gTitle">Book Club</h2>
+    <p>Our shared list of book suggestions and everything we've read.</p>
+    <label for="gName">Your name</label>
+    <input id="gName" class="in" dir="auto" autocomplete="given-name" maxlength="60" required>
+    <div id="gPassRow">
+      <label for="gPass">Club password</label>
+      <input id="gPass" class="in" type="text" autocomplete="off" autocapitalize="none" spellcheck="false">
+    </div>
+    <button class="save" type="submit">Open the list</button>
+  </form>
+</div>
+
+<script type="module">
+{
+const CONFIG = window.CONFIG || {};
+const LIVE = !!(CONFIG.firebase && CONFIG.firebase.apiKey);
+const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS = {
+  get(k){ try { return localStorage.getItem(k); } catch(e) { return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(e) {} },
+  del(k){ try { localStorage.removeItem(k); } catch(e) {} }
+};
+const pad = n => String(n).padStart(2,'0');
+const today = () => { const d = new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); };
+const fmtDate = s => { if(!s) return ''; const [y,m,d] = s.split('-').map(Number); return new Date(y,m-1,d||1).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}); };
+const STATUS = {suggested:'Suggested', next:'Up next', read:'Read'};
+const httpsOnly = u => /^https:\/\//i.test(u||'') ? u : '';
+const normTag = t => t.trim().toLowerCase().replace(/^#/,'').replace(/\s+/g,' ').slice(0,30);
+
+const S = { books:[], loaded:false, tab:'suggested', q:'', person:'', tags:new Set(), sort:'new', me: LS.get('bc-name') || '' };
+let store = null, unsub = null;
+
+/* ---------- storage ---------- */
+function localStore(){
+  const K = 'bc-demo-books';
+  let cbs = [];
+  const read = () => { try { return JSON.parse(LS.get(K) || '[]'); } catch(e) { return []; } };
+  const write = l => { LS.set(K, JSON.stringify(l)); cbs.forEach(cb => cb(l)); };
+  if(!LS.get('bc-demo-seeded')){
+    LS.set('bc-demo-seeded','1');
+    if(!read().length) LS.set(K, JSON.stringify([
+      {id:'s1',title:'Remarkably Bright Creatures',authors:'Shelby Van Pelt',cover:'',status:'suggested',suggestedBy:'Sample',suggestedOn:'2026-11-20',context:'Just a fun read',tags:['fun','short'],readOn:'',notes:''},
+      {id:'s2',title:'The Covenant of Water',authors:'Abraham Verghese',cover:'',status:'next',suggestedBy:'Sample',suggestedOn:'2026-10-02',context:'Came up while reading Demon Copperhead',tags:['epic','family saga'],readOn:'',notes:''},
+      {id:'s3',title:'Tomorrow, and Tomorrow, and Tomorrow',authors:'Gabrielle Zevin',cover:'',status:'read',suggestedBy:'Sample',suggestedOn:'2026-06-14',context:'',tags:['friendship'],readOn:'2026-09-10',notes:''}
+    ]));
+  }
+  return {
+    subscribe(cb){ cbs.push(cb); cb(read()); return () => { cbs = cbs.filter(x => x !== cb); }; },
+    async add(d){ const l = read(); l.push({...d, id:'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}); write(l); },
+    async update(id,d){ write(read().map(b => b.id === id ? {...b, ...d} : b)); },
+    async remove(id){ write(read().filter(b => b.id !== id)); }
+  };
+}
+
+async function clubIdFrom(pass){
+  const norm = 'bookclub:' + pass.trim().toLowerCase();
+  if(crypto.subtle){
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(norm));
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2,'0')).join('').slice(0,40);
+  }
+  return 'c' + [...norm].map(c => c.charCodeAt(0).toString(16)).join('').slice(0,60);
+}
+
+async function firebaseStore(clubId){
+  const [{initializeApp}, {getAuth, signInAnonymously}, fs] = await Promise.all([
+    import(FB+'firebase-app.js'), import(FB+'firebase-auth.js'), import(FB+'firebase-firestore.js')
+  ]);
+  const app = initializeApp(CONFIG.firebase);
+  await signInAnonymously(getAuth(app));
+  const db = fs.getFirestore(app);
+  const col = fs.collection(db, 'clubs', clubId, 'books');
+  return {
+    subscribe(cb, err){ return fs.onSnapshot(col, s => cb(s.docs.map(d => ({id:d.id, ...d.data()}))), err); },
+    add(d){ return fs.addDoc(col, {...d, createdAt: fs.serverTimestamp(), updatedAt: fs.serverTimestamp()}); },
+    update(id,d){ return fs.updateDoc(fs.doc(col,id), {...d, updatedAt: fs.serverTimestamp()}); },
+    remove(id){ return fs.deleteDoc(fs.doc(col,id)); }
+  };
+}
+
+function friendlyError(err){
+  const c = (err && (err.code || err.message)) || '';
+  if(/operation-not-allowed|admin-restricted/.test(c)) return 'Anonymous sign-in is not turned on in Firebase yet.';
+  if(/permission-denied|insufficient permissions/i.test(c)) return 'The database rules are blocking access. Check the Firestore rules.';
+  if(/unavailable|network|failed to fetch/i.test(c)) return 'No connection right now. Changes will sync when you are back online.';
+  return 'Something went wrong: ' + c;
+}
+
+async function connect(pass){
+  try{
+    store = LIVE ? await firebaseStore(await clubIdFrom(pass)) : localStore();
+    if(unsub) unsub();
+    unsub = store.subscribe(list => { S.books = list; S.loaded = true; render(); }, err => toast(friendlyError(err)));
+  }catch(err){
+    console.error(err);
+    S.loaded = true; render();
+    toast(friendlyError(err));
+  }
+}
+
+/* ---------- gate ---------- */
+function showGate(){
+  $('#gName').value = S.me;
+  $('#gPass').value = LS.get('bc-pass') || '';
+  $('#gPassRow').hidden = !LIVE;
+  $('#gPass').required = LIVE;
+  $('#gate').hidden = false;
+  setTimeout(() => (S.me ? $('#gPass') : $('#gName')).focus(), 50);
+}
+$('#gateForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('#gName').value.trim();
+  const pass = $('#gPass').value.trim();
+  if(!name || (LIVE && !pass)) return;
+  const changedPass = pass !== (LS.get('bc-pass') || '');
+  S.me = name; LS.set('bc-name', name);
+  if(LIVE) LS.set('bc-pass', pass);
+  $('#gate').hidden = true;
+  updateWho();
+  if(!store || changedPass){ S.loaded = false; S.books = []; render(); connect(pass); }
+});
+function updateWho(){ $('#whoBtn').textContent = S.me ? 'Hi, ' + S.me : 'Sign in'; }
+$('#whoBtn').addEventListener('click', showGate);
+
+/* ---------- rendering ---------- */
+function hue(s){ let h = 0; for(const c of String(s)) h = (h*31 + c.charCodeAt(0)) % 360; return h; }
+function coverHTML(b){
+  const u = httpsOnly(b.cover);
+  if(u) return `<img class="cv" src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-t="${esc(b.title)}">`;
+  return spineHTML(b.title);
+}
+function spineHTML(t){ return `<div class="spine" style="--h:${hue(t)}" aria-hidden="true"><span dir="auto">${esc(t)}</span></div>`; }
+document.addEventListener('error', e => {
+  const el = e.target;
+  if(el.tagName === 'IMG' && el.dataset.t !== undefined){
+    const w = document.createElement('div'); w.innerHTML = spineHTML(el.dataset.t);
+    const sp = w.firstChild; sp.style.cssText += ';width:' + el.offsetWidth + 'px;height:' + el.offsetHeight + 'px';
+    el.replaceWith(sp);
+  }
+}, true);
+
+function filtered(){
+  let l = S.books.slice();
+  if(S.tab !== 'all') l = l.filter(b => (b.status || 'suggested') === S.tab);
+  if(S.person) l = l.filter(b => b.suggestedBy === S.person);
+  if(S.tags.size) l = l.filter(b => [...S.tags].every(t => (b.tags || []).includes(t)));
+  const q = S.q.trim().toLowerCase();
+  if(q) l = l.filter(b => [b.title, b.authors, b.context, b.notes, b.suggestedBy, (b.tags || []).join(' ')].join(' ').toLowerCase().includes(q));
+  const by = {
+    new: (a,b) => (b.suggestedOn||'').localeCompare(a.suggestedOn||''),
+    old: (a,b) => (a.suggestedOn||'').localeCompare(b.suggestedOn||''),
+    read: (a,b) => (b.readOn||'').localeCompare(a.readOn||'') || (b.suggestedOn||'').localeCompare(a.suggestedOn||''),
+    title: (a,b) => (a.title||'').localeCompare(b.title||'')
+  };
+  return l.sort(by[S.sort] || by.new);
+}
+
+function cardHTML(b){
+  const st = b.status || 'suggested';
+  const badge = S.tab === 'all' || st !== S.tab ? `<span class="badge ${st}">${STATUS[st]}</span>` : '';
+  const by = b.suggestedBy ? `Suggested by <b dir="auto">${esc(b.suggestedBy)}</b>` : 'Suggested';
+  const on = b.suggestedOn ? ' · ' + esc(fmtDate(b.suggestedOn)) : '';
+  const rd = st === 'read' && b.readOn ? `<br>Read ${esc(fmtDate(b.readOn))}` : '';
+  const tags = (b.tags || []).length ? `<div class="tg">${b.tags.map(t => `<span dir="auto">${esc(t)}</span>`).join('')}</div>` : '';
+  return `<button class="book" type="button" data-id="${esc(b.id)}">
+    ${coverHTML(b)}
+    <div class="bm">
+      <h3 dir="auto">${badge}${esc(b.title)}</h3>
+      ${b.authors ? `<p class="au" dir="auto">${esc(b.authors)}</p>` : ''}
+      <p class="by">${by}${on}${rd}</p>
+      ${b.context ? `<p class="ctx" dir="auto">${esc(b.context)}</p>` : ''}
+      ${tags}
+    </div>
+  </button>`;
+}
+
+function allTags(){
+  const m = new Map();
+  S.books.forEach(b => (b.tags || []).forEach(t => m.set(t, (m.get(t) || 0) + 1)));
+  return [...m.entries()].sort((a,b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+function allPeople(){
+  return [...new Set(S.books.map(b => b.suggestedBy).filter(Boolean).concat(S.me ? [S.me] : []))].sort((a,b) => a.localeCompare(b));
+}
+
+function render(){
+  const counts = {suggested:0, next:0, read:0, all:S.books.length};
+  S.books.forEach(b => counts[b.status || 'suggested']++);
+  document.querySelectorAll('.tab').forEach(t => {
+    t.setAttribute('aria-selected', t.dataset.tab === S.tab);
+    t.querySelector('b').textContent = counts[t.dataset.tab] || '';
+  });
+  $('#stats').textContent = S.loaded
+    ? (S.books.length ? `${counts.suggested + counts.next} on the wish list · ${counts.read} read together` : 'Nothing here yet')
+    : 'Loading…';
+
+  const people = allPeople();
+  const psel = $('#person');
+  const want = ['', ...people].join('|');
+  if(psel.dataset.k !== want){
+    psel.innerHTML = '<option value="">Anyone</option>' + people.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+    psel.dataset.k = want;
+    if(!people.includes(S.person)) S.person = '';
+    psel.value = S.person;
+  }
+  $('#people').innerHTML = people.map(p => `<option value="${esc(p)}">`).join('');
+
+  const tags = allTags();
+  [...S.tags].forEach(t => { if(!tags.some(([x]) => x === t)) S.tags.delete(t); });
+  $('#tagFilter').innerHTML = tags.map(([t,n]) => `<button type="button" class="chip" data-tag="${esc(t)}" aria-pressed="${S.tags.has(t)}" dir="auto">${esc(t)}<i>${n}</i></button>`).join('');
+  $('#tagFilter').hidden = !tags.length;
+
+  const l = filtered();
+  $('#list').innerHTML = l.map(cardHTML).join('');
+  const empty = $('#empty');
+  if(!S.loaded){ empty.hidden = false; empty.innerHTML = '<p>Loading the list…</p>'; }
+  else if(!S.books.length){
+    empty.hidden = false;
+    empty.innerHTML = `<h2>No books yet</h2><p>Tap “Suggest a book” to add the first one.${LIVE ? '<br>If your club already has books here, double-check the club password.' : ''}</p>`;
+  }
+  else if(!l.length){ empty.hidden = false; empty.innerHTML = '<h2>Nothing matches</h2><p>Try another tab, or clear the search and tags.</p>'; }
+  else empty.hidden = true;
+}
+
+/* ---------- filters ---------- */
+$('#tabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if(!t) return; S.tab = t.dataset.tab; if(S.tab === 'read' && S.sort === 'new') { S.sort = 'read'; $('#sort').value = 'read'; } render(); });
+$('#q').addEventListener('input', e => { S.q = e.target.value; render(); });
+$('#person').addEventListener('change', e => { S.person = e.target.value; render(); });
+$('#sort').addEventListener('change', e => { S.sort = e.target.value; render(); });
+$('#tagFilter').addEventListener('click', e => { const c = e.target.closest('[data-tag]'); if(!c) return; const t = c.dataset.tag; S.tags.has(t) ? S.tags.delete(t) : S.tags.add(t); render(); });
+$('#list').addEventListener('click', e => { const c = e.target.closest('.book'); if(c) openEdit(c.dataset.id); });
+
+$('#surprise').addEventListener('click', () => {
+  let pool = filtered().filter(b => (b.status || 'suggested') !== 'read');
+  if(!pool.length){ pool = S.books.filter(b => (b.status || 'suggested') === 'suggested'); if(pool.length){ S.tab = 'suggested'; S.q=''; $('#q').value=''; S.tags.clear(); S.person=''; render(); } }
+  if(!pool.length){ toast('Add a few suggestions first!'); return; }
+  const b = pool[Math.floor(Math.random() * pool.length)];
+  const el = [...document.querySelectorAll('.book')].find(x => x.dataset.id === b.id);
+  if(el){ el.classList.remove('pick'); void el.offsetWidth; el.classList.add('pick'); el.scrollIntoView({behavior:'smooth', block:'center'}); }
+  toast('How about “' + b.title + '”?');
+});
+
+let toastT;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3200); }
+
+/* ---------- add / edit sheet ---------- */
+const sheet = $('#sheet');
+let editing = null, formCover = '', formYear = '', formTags = [], results = [], manual = false;
+sheet.addEventListener('click', e => { if(e.target === sheet || e.target.closest('[data-close]')) sheet.close(); });
+
+$('#addBtn').addEventListener('click', () => {
+  if(!S.me){ showGate(); return; }
+  editing = null;
+  $('#pForm').hidden = true; $('#pSearch').hidden = false;
+  $('#sIn').value = ''; $('#sRes').innerHTML = ''; $('#sMsg').textContent = 'Search by title or author. Covers fill in by themselves.';
+  sheet.showModal();
+  setTimeout(() => $('#sIn').focus(), 60);
+});
+
+/* search */
+async function gbSearch(q){
+  const u = new URL('https://www.googleapis.com/books/v1/volumes');
+  u.searchParams.set('q', q); u.searchParams.set('maxResults', '15'); u.searchParams.set('printType', 'books');
+  if(CONFIG.googleBooksKey) u.searchParams.set('key', CONFIG.googleBooksKey);
+  const r = await fetch(u); if(!r.ok) throw new Error('google ' + r.status);
+  const j = await r.json();
+  return (j.items || []).map(it => {
+    const v = it.volumeInfo || {}; const im = v.imageLinks || {};
+    return { title: v.title || '', authors: (v.authors || []).join(', '), year: (v.publishedDate || '').slice(0,4),
+      cover: (im.thumbnail || im.smallThumbnail || '').replace(/^http:/, 'https:').replace('&edge=curl', '') };
+  });
+}
+async function olSearch(q){
+  const u = new URL('https://openlibrary.org/search.json');
+  u.searchParams.set('q', q); u.searchParams.set('limit', '12'); u.searchParams.set('fields', 'title,author_name,cover_i,first_publish_year');
+  const r = await fetch(u); if(!r.ok) throw new Error('openlibrary ' + r.status);
+  const j = await r.json();
+  return (j.docs || []).map(d => ({ title: d.title || '', authors: (d.author_name || []).slice(0,3).join(', '),
+    year: d.first_publish_year ? String(d.first_publish_year) : '', cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : '' }));
+}
+function dedupe(list){
+  const m = new Map();
+  for(const b of list){
+    if(!b.title) continue;
+    const k = (b.title + '|' + (b.authors.split(',')[0] || '')).toLowerCase().replace(/[^\p{L}\p{N}|]/gu, '');
+    const old = m.get(k);
+    if(!old || (!old.cover && b.cover)) m.set(k, old ? {...old, cover: b.cover} : b);
+  }
+  return [...m.values()].sort((a,b) => (!!b.cover) - (!!a.cover));
+}
+let sTimer, sSeq = 0;
+$('#sIn').addEventListener('input', e => {
+  clearTimeout(sTimer);
+  const q = e.target.value.trim();
+  if(q.length < 3){ $('#sRes').innerHTML = ''; $('#sMsg').textContent = 'Search by title or author. Covers fill in by themselves.'; return; }
+  sTimer = setTimeout(() => runSearch(q), 450);
+});
+$('#sIn').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); clearTimeout(sTimer); const q = e.target.value.trim(); if(q) runSearch(q); } });
+async function runSearch(q){
+  const seq = ++sSeq;
+  $('#sMsg').textContent = 'Searching…';
+  let res = [], failed = 0;
+  try { res = await gbSearch(q); } catch(e) { failed++; }
+  if(res.length < 4){ try { res = res.concat(await olSearch(q)); } catch(e) { failed++; } }
+  if(seq !== sSeq) return;
+  results = dedupe(res).slice(0, 15);
+  $('#sRes').innerHTML = results.map((b,i) => `<li><button type="button" data-i="${i}">${coverHTML(b)}<span><strong dir="auto">${esc(b.title)}</strong><small dir="auto">${esc(b.authors)}${b.year ? ' · ' + esc(b.year) : ''}</small></span></button></li>`).join('');
+  $('#sMsg').textContent = results.length ? 'Tap the right one:' : (failed === 2 ? 'Book search is not reachable right now. You can add it by hand.' : 'No matches. Try fewer words, or add it by hand.');
+}
+$('#sRes').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if(b) fillForm(results[+b.dataset.i], false); });
+$('#manualBtn').addEventListener('click', () => fillForm({title: $('#sIn').value.trim(), authors:'', cover:'', year:''}, true));
+
+/* form */
+function setStatus(v){ document.querySelectorAll('[name=fStatus]').forEach(r => r.checked = r.value === v); $('#readRow').hidden = v !== 'read'; if(v === 'read' && !$('#fReadOn').value) $('#fReadOn').value = today(); }
+document.querySelectorAll('[name=fStatus]').forEach(r => r.addEventListener('change', () => setStatus(r.value)));
+function drawCover(){ $('#fCover').innerHTML = coverHTML({title: $('#fTitle').value || '?', cover: formCover}); }
+$('#fTitle').addEventListener('input', () => { if(!formCover) drawCover(); });
+$('#fCoverUrl').addEventListener('change', e => { formCover = httpsOnly(e.target.value.trim()); drawCover(); });
+
+function drawTags(){
+  const box = $('#tagBox'); box.querySelectorAll('.chip').forEach(c => c.remove());
+  const inp = $('#tagIn');
+  formTags.forEach(t => { const c = document.createElement('button'); c.type = 'button'; c.className = 'chip'; c.dir = 'auto'; c.textContent = t + ' ×'; c.dataset.rm = t; c.setAttribute('aria-label', 'Remove tag ' + t); box.insertBefore(c, inp); });
+  const sug = allTags().map(([t]) => t).filter(t => !formTags.includes(t)).slice(0, 14);
+  $('#tagSug').innerHTML = sug.map(t => `<button type="button" class="chip" data-add="${esc(t)}" dir="auto">+ ${esc(t)}</button>`).join('');
+}
+function addTag(raw){ raw.split(',').map(normTag).filter(Boolean).forEach(t => { if(!formTags.includes(t) && formTags.length < 12) formTags.push(t); }); $('#tagIn').value = ''; drawTags(); }
+$('#tagIn').addEventListener('keydown', e => {
+  if(e.key === 'Enter' || e.key === ','){ e.preventDefault(); addTag(e.target.value); }
+  else if(e.key === 'Backspace' && !e.target.value && formTags.length){ formTags.pop(); drawTags(); }
+});
+$('#tagIn').addEventListener('blur', e => { if(e.target.value.trim()) addTag(e.target.value); });
+$('#tagBox').addEventListener('click', e => { const c = e.target.closest('[data-rm]'); if(c){ formTags = formTags.filter(t => t !== c.dataset.rm); drawTags(); } else $('#tagIn').focus(); });
+$('#tagSug').addEventListener('click', e => { const c = e.target.closest('[data-add]'); if(c) addTag(c.dataset.add); });
+
+function fillForm(b, isManual, existing){
+  manual = isManual;
+  formCover = httpsOnly(b.cover); formYear = b.year || '';
+  $('#fTitle').value = b.title || ''; $('#fAuthor').value = b.authors || '';
+  $('#fCoverUrl').value = isManual ? formCover : '';
+  $('#coverRow').hidden = !isManual;
+  $('#fBy').value = existing ? (existing.suggestedBy || '') : S.me;
+  $('#fOn').value = existing ? (existing.suggestedOn || '') : today();
+  $('#fReadOn').value = existing ? (existing.readOn || '') : '';
+  $('#fCtx').value = existing ? (existing.context || '') : '';
+  $('#fNotes').value = existing ? (existing.notes || '') : '';
+  formTags = existing ? [...(existing.tags || [])] : [];
+  setStatus(existing ? (existing.status || 'suggested') : (S.tab === 'next' || S.tab === 'read' ? S.tab : 'suggested'));
+  $('#fHead').textContent = existing ? 'Edit book' : 'Suggest a book';
+  $('#saveBtn').textContent = existing ? 'Save changes' : 'Add to the list';
+  $('#delBtn').hidden = !existing; $('#delBtn').classList.remove('arm'); $('#delBtn').textContent = 'Remove';
+  drawCover(); drawTags();
+  $('#pSearch').hidden = true; $('#pForm').hidden = false;
+  $('#pForm').scrollTop = 0; sheet.scrollTop = 0;
+  if(isManual && !b.title) setTimeout(() => $('#fTitle').focus(), 60);
+}
+
+function openEdit(id){
+  const b = S.books.find(x => x.id === id); if(!b) return;
+  editing = id;
+  fillForm(b, true, b);
+  $('#coverRow').hidden = !!b.cover;
+  sheet.showModal();
+}
+
+$('#pForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  if($('#tagIn').value.trim()) addTag($('#tagIn').value);
+  const status = document.querySelector('[name=fStatus]:checked').value;
+  const d = {
+    title: $('#fTitle').value.trim(), authors: $('#fAuthor').value.trim(), cover: formCover, year: formYear,
+    status, suggestedBy: $('#fBy').value.trim() || S.me, suggestedOn: $('#fOn').value || today(),
+    readOn: status === 'read' ? ($('#fReadOn').value || today()) : '',
+    context: $('#fCtx').value.trim(), tags: formTags.slice(), notes: $('#fNotes').value.trim()
+  };
+  if(!d.title){ $('#fTitle').focus(); return; }
+  if(!store){ toast('Still connecting… try again in a moment.'); return; }
+  const btn = $('#saveBtn'); btn.disabled = true;
+  try{
+    editing ? await store.update(editing, d) : await store.add(d);
+    sheet.close();
+    toast(editing ? 'Saved' : 'Added to the list');
+    if(!editing && S.tab !== 'all' && S.tab !== status){ S.tab = status; render(); }
+  }catch(err){ console.error(err); toast(friendlyError(err)); }
+  finally{ btn.disabled = false; }
+});
+
+let delT;
+$('#delBtn').addEventListener('click', async () => {
+  const b = $('#delBtn');
+  if(!b.classList.contains('arm')){ b.classList.add('arm'); b.textContent = 'Tap again to remove'; clearTimeout(delT); delT = setTimeout(() => { b.classList.remove('arm'); b.textContent = 'Remove'; }, 3500); return; }
+  try{ await store.remove(editing); sheet.close(); toast('Removed'); }catch(err){ toast(friendlyError(err)); }
+});
+
+/* ---------- start ---------- */
+$('#clubName').textContent = CONFIG.clubName || 'Book Club';
+$('#gTitle').textContent = CONFIG.clubName || 'Book Club';
+document.title = CONFIG.clubName || 'Book Club';
+$('#demo').hidden = LIVE;
+updateWho(); render();
+const savedPass = LS.get('bc-pass');
+if(S.me && (!LIVE || savedPass)) connect(savedPass || '');
+else showGate();
+}
+</script>
+</body>
+</html>
