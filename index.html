@@ -75,6 +75,8 @@ header h1{font-size:clamp(30px,8vw,44px);letter-spacing:-.01em}
 .tab b{display:inline-block;min-width:22px;margin-left:6px;padding:0 7px;border-radius:999px;background:rgba(255,255,255,.18);font-size:12px;font-weight:600;line-height:22px;text-align:center;vertical-align:1px}
 .tab[aria-selected=true] b{background:var(--chip)}
 .tab b:empty{display:none}
+@media (max-width:480px){.tabs{gap:0;margin-inline:-10px}.tab{flex:1 0 auto;padding:11px 7px 12px;font-size:13.5px;letter-spacing:-.01em}.tab b{min-width:18px;margin-left:3px;padding:0 4px;font-size:11px;line-height:18px}.tab[data-tab=all] b{display:none}}
+@media (max-width:380px){.tab{padding-inline:5px;font-size:13px}}
 .demo{background:var(--acc);color:var(--accInk);font-size:14px;padding:8px 18px;text-align:center}
 </style>
 <header>
@@ -90,8 +92,8 @@ header h1{font-size:clamp(30px,8vw,44px);letter-spacing:-.01em}
     <div class="tabs" role="tablist" id="tabs">
       <button class="tab" role="tab" data-tab="suggested">Suggested<b></b></button>
       <button class="tab" role="tab" data-tab="next">Up next<b></b></button>
-      <button class="tab" role="tab" data-tab="read">Read<b></b></button>
       <button class="tab" role="tab" data-tab="fun">Fun reads<b></b></button>
+      <button class="tab" role="tab" data-tab="read">Read<b></b></button>
       <button class="tab" role="tab" data-tab="all">All<b></b></button>
     </div>
   </div>
