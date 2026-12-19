@@ -256,7 +256,8 @@ textarea.in{min-height:70px;resize:vertical}
     <datalist id="people"></datalist>
 
     <div class="lblrow"><label for="fSummary">Summary</label><button type="button" class="link" id="findSum">Find summary</button></div>
-    <textarea id="fSummary" class="in" dir="auto" maxlength="3000" rows="4" placeholder="Fills in when you pick a book from search"></textarea>
+    <textarea id="fSummary" class="in" dir="auto" maxlength="3000" rows="6" placeholder="Fills in when you pick a book from search"></textarea>
+    <p class="muted" style="font-size:13px;margin:6px 0 0">Blank line = new paragraph · **bold** · _italic_</p>
 
     <label for="fCtx">Why / context</label>
     <input id="fCtx" class="in" dir="auto" maxlength="300" placeholder="Came up while reading… / just a fun read">
@@ -466,7 +467,7 @@ function cardHTML(b){
       ${b.context ? `<p class="ctx" dir="auto">${esc(b.context)}</p>` : ''}
       ${tags}
     </div>
-  </button>${b.summary ? `<div class="sumWrap"><p class="sum${S.open.has(b.id) ? ' full' : ''}" dir="auto">${esc(b.summary)}</p><button type="button" class="more" hidden>${S.open.has(b.id) ? 'Less' : 'More'}</button></div>` : ''}${nx ? `<div class="mv"><button type="button" data-move="${nx[0]}">${nx[1]}</button></div>` : ''}</article>`;
+  </button>${b.summary ? `<div class="sumWrap"><p class="sum${S.open.has(b.id) ? ' full' : ''}" dir="auto">${fmtSum(b.summary)}</p><button type="button" class="more" hidden>${S.open.has(b.id) ? 'Less' : 'More'}</button></div>` : ''}${nx ? `<div class="mv"><button type="button" data-move="${nx[0]}">${nx[1]}</button></div>` : ''}</article>`;
 }
 
 function allTags(list){
@@ -607,11 +608,41 @@ $('#addBtn').addEventListener('click', () => {
 });
 
 /* search */
-const plain = h => {
+const toText = h => {
   if(!h) return '';
-  try { return (new DOMParser().parseFromString('<body>' + String(h).replace(/<br\s*\/?>|<\/p>/gi, '\n'), 'text/html').body.textContent || '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 3000); }
-  catch(e) { return String(h).slice(0, 3000); }
+  let x = String(h).replace(/\r/g, '')
+    .replace(/<\s*(b|strong)\b[^>]*>/gi, '**').replace(/<\s*\/\s*(b|strong)\s*>/gi, '**')
+    .replace(/<\s*(i|em)\b[^>]*>/gi, '_').replace(/<\s*\/\s*(i|em)\s*>/gi, '_')
+    .replace(/<br\s*\/?>/gi, '\n').replace(/<(p|div|h\d)\b[^>]*>|<\/(p|div|li|h\d)>/gi, '\n\n').replace(/<li[^>]*>/gi, '• ');
+  if(/<[a-z]/i.test(x)){ try { x = new DOMParser().parseFromString('<body>' + x, 'text/html').body.textContent || ''; } catch(e) {} }
+  return x.replace(/\*\*\s*\*\*/g, '').replace(/__/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 };
+function tidy(t){
+  t = t.split(/\n-{3,}/)[0].replace(/\(\[source\]\[\d+\]\)/gi, '').replace(/\[([^\]]+)\]\[\d+\]/g, '$1');
+  const out = [];
+  for(const p of t.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean)){
+    const flat = p.replace(/[*_]/g, '');
+    if(/^praise for\b/i.test(flat)) break;
+    const letters = flat.replace(/[^A-Za-z]/g, ''), caps = flat.replace(/[^A-Z]/g, '');
+    if(flat.length < 220 && letters.length > 8 && caps.length / letters.length > 0.7) continue;
+    if(flat.length < 220 && /best ?sell|best books? of|book club pick|pick of the|award|longlist|shortlist|finalist|now a (major )?(motion picture|film|series|netflix)|instant #?1/i.test(flat)) continue;
+    if(/^[“"‘]/.test(flat) && /[”"’]\s*[—–-]{1,2}\s*\S/.test(flat)) continue;
+    if(/^[“"]/.test(flat) && flat.length < 500 && /[—–]\s*\S[^.]{0,80}$/.test(flat)) continue;
+    out.push(p);
+  }
+  return out.join('\n\n') || t.trim();
+}
+const plain = h => tidy(toText(h)).slice(0, 3000);
+async function gbDetail(id){
+  const u = new URL('https://www.googleapis.com/books/v1/volumes/' + encodeURIComponent(id));
+  if(CONFIG.googleBooksKey) u.searchParams.set('key', CONFIG.googleBooksKey);
+  const r = await fetch(u); if(!r.ok) return '';
+  const j = await r.json();
+  return plain((j.volumeInfo || {}).description);
+}
+const fmtSum = t => esc(t)
+  .replace(/\*\*([^*\n]+?)\*\*/g, '<b>$1</b>')
+  .replace(/(^|[\s(“"'‘])_([^_\n]+?)_(?=$|[\s.,;:!?)”"'’])/gm, '$1<i>$2</i>');
 async function olDesc(key){
   const r = await fetch('https://openlibrary.org' + key + '.json'); if(!r.ok) return '';
   const j = await r.json(); const d = j.description;
@@ -623,7 +654,7 @@ async function findSummary(title, author){
     const items = await gbSearch('intitle:' + title + (a ? ' inauthor:' + a : ''));
     const ok = x => x.desc && x.desc.length > 60;
     const hit = items.find(x => ok(x) && (x.lang === 'en' || x.lang === 'he' || x.lang === 'iw')) || items.find(ok);
-    if(hit) return hit.desc;
+    if(hit){ if(hit.gid){ try { const d = await gbDetail(hit.gid); if(d) return d; } catch(e) {} } return hit.desc; }
   } catch(e) {}
   try {
     const ol = await olSearch(title + (a ? ' ' + a : ''));
@@ -639,7 +670,7 @@ async function gbSearch(q){
   const j = await r.json();
   return (j.items || []).map(it => {
     const v = it.volumeInfo || {}; const im = v.imageLinks || {};
-    return { title: v.title || '', authors: (v.authors || []).join(', '), year: (v.publishedDate || '').slice(0,4), lang: v.language || '', desc: plain(v.description),
+    return { title: v.title || '', authors: (v.authors || []).join(', '), year: (v.publishedDate || '').slice(0,4), lang: v.language || '', gid: it.id || '', desc: plain(v.description),
       cover: (im.thumbnail || im.smallThumbnail || '').replace(/^http:/, 'https:').replace('&edge=curl', '') };
   });
 }
@@ -748,6 +779,7 @@ function fillForm(b, isManual, existing){
   $('#fNotes').value = existing ? (existing.notes || '') : '';
   $('#fSummary').value = existing ? (existing.summary || '') : (b.desc || '');
   $('#findSum').textContent = 'Find summary'; $('#findSum').disabled = false;
+  if(!existing && b.gid) gbDetail(b.gid).then(d => { if(d && $('#fSummary').value === (b.desc || '')) $('#fSummary').value = d; }).catch(() => {});
   if(!existing && !b.desc && b.okey) olDesc(b.okey).then(d => { if(d && !$('#fSummary').value) $('#fSummary').value = d; }).catch(() => {});
   $('#fMeet').value = existing ? (existing.meetOn || '') : '';
   $('#fWhere').value = existing ? (existing.meetWhere || '') : '';
