@@ -257,7 +257,7 @@ textarea.in{min-height:70px;resize:vertical}
 
     <div class="lblrow"><label for="fSummary">Summary</label><button type="button" class="link" id="findSum">Find summary</button></div>
     <textarea id="fSummary" class="in" dir="auto" maxlength="3000" rows="6" placeholder="Fills in when you pick a book from search"></textarea>
-    <p class="muted" style="font-size:13px;margin:6px 0 0">Blank line = new paragraph · **bold** · _italic_</p>
+    <p class="muted" style="font-size:13px;margin:6px 0 0">Leave a blank line to start a new paragraph.</p>
 
     <label for="fCtx">Why / context</label>
     <input id="fCtx" class="in" dir="auto" maxlength="300" placeholder="Came up while reading… / just a fun read">
@@ -608,14 +608,13 @@ $('#addBtn').addEventListener('click', () => {
 });
 
 /* search */
+const unmark = t => String(t || '').replace(/\*\*([^*\n]*?)\*\*/g, '$1').replace(/(^|[^\w])_([^_\n]+?)_(?!\w)/gm, '$1$2');
 const toText = h => {
   if(!h) return '';
   let x = String(h).replace(/\r/g, '')
-    .replace(/<\s*(b|strong)\b[^>]*>/gi, '**').replace(/<\s*\/\s*(b|strong)\s*>/gi, '**')
-    .replace(/<\s*(i|em)\b[^>]*>/gi, '_').replace(/<\s*\/\s*(i|em)\s*>/gi, '_')
     .replace(/<br\s*\/?>/gi, '\n').replace(/<(p|div|h\d)\b[^>]*>|<\/(p|div|li|h\d)>/gi, '\n\n').replace(/<li[^>]*>/gi, '• ');
   if(/<[a-z]/i.test(x)){ try { x = new DOMParser().parseFromString('<body>' + x, 'text/html').body.textContent || ''; } catch(e) {} }
-  return x.replace(/\*\*\s*\*\*/g, '').replace(/__/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  return unmark(x).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 };
 function tidy(t){
   t = t.split(/\n-{3,}/)[0].replace(/\(\[source\]\[\d+\]\)/gi, '').replace(/\[([^\]]+)\]\[\d+\]/g, '$1');
@@ -640,9 +639,7 @@ async function gbDetail(id){
   const j = await r.json();
   return plain((j.volumeInfo || {}).description);
 }
-const fmtSum = t => esc(t)
-  .replace(/\*\*([^*\n]+?)\*\*/g, '<b>$1</b>')
-  .replace(/(^|[\s(“"'‘])_([^_\n]+?)_(?=$|[\s.,;:!?)”"'’])/gm, '$1<i>$2</i>');
+const fmtSum = t => esc(unmark(t));
 async function olDesc(key){
   const r = await fetch('https://openlibrary.org' + key + '.json'); if(!r.ok) return '';
   const j = await r.json(); const d = j.description;
@@ -777,7 +774,7 @@ function fillForm(b, isManual, existing){
   $('#fReadOn').value = existing ? (existing.readOn || '') : '';
   $('#fCtx').value = existing ? (existing.context || '') : '';
   $('#fNotes').value = existing ? (existing.notes || '') : '';
-  $('#fSummary').value = existing ? (existing.summary || '') : (b.desc || '');
+  $('#fSummary').value = unmark(existing ? (existing.summary || '') : (b.desc || ''));
   $('#findSum').textContent = 'Find summary'; $('#findSum').disabled = false;
   if(!existing && b.gid) gbDetail(b.gid).then(d => { if(d && $('#fSummary').value === (b.desc || '')) $('#fSummary').value = d; }).catch(() => {});
   if(!existing && !b.desc && b.okey) olDesc(b.okey).then(d => { if(d && !$('#fSummary').value) $('#fSummary').value = d; }).catch(() => {});
