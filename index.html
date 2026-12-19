@@ -152,6 +152,13 @@ main{max-width:1000px;margin:0 auto;padding:8px max(18px,env(safe-area-inset-lef
 @media (prefers-color-scheme:dark){.badge.read{background:#1d4430;color:#bfe8cf}.badge.next{background:#4a3c08;color:#ffe9a3}.badge.fun{background:#4d2218;color:#ffc9b8}}
 .tg{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
 .tg span{font-size:12px;background:var(--chip);border-radius:999px;padding:2px 9px}
+.sumWrap{padding:0 14px 10px 100px}
+@media (max-width:400px){.sumWrap{padding-left:14px}}
+.sum{margin:0;font-size:14px;line-height:1.5;color:var(--muted);white-space:pre-line;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sum.full{display:block}
+.more{background:none;border:0;padding:4px 0;font-size:14px;font-weight:600;color:var(--ink);text-decoration:underline;min-height:32px}
+.lblrow{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.lblrow .link{font-size:13px;padding:0}
 .empty{text-align:center;padding:48px 16px;color:var(--muted)}
 .empty h2{color:var(--ink);font-size:24px;margin-bottom:6px}
 .fab{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));background:var(--acc);color:var(--accInk);border:0;border-radius:999px;padding:15px 22px;font-weight:600;font-size:16px;box-shadow:0 8px 24px rgba(0,0,0,.25);min-height:54px}
@@ -248,6 +255,9 @@ textarea.in{min-height:70px;resize:vertical}
     </div>
     <datalist id="people"></datalist>
 
+    <div class="lblrow"><label for="fSummary">Summary</label><button type="button" class="link" id="findSum">Find summary</button></div>
+    <textarea id="fSummary" class="in" dir="auto" maxlength="3000" rows="4" placeholder="Fills in when you pick a book from search"></textarea>
+
     <label for="fCtx">Why / context</label>
     <input id="fCtx" class="in" dir="auto" maxlength="300" placeholder="Came up while reading… / just a fun read">
 
@@ -310,7 +320,7 @@ const STATUS = {suggested:'Suggested', next:'Up next', read:'Read', fun:'Fun rea
 const httpsOnly = u => /^https:\/\//i.test(u||'') ? u : '';
 const normTag = t => t.trim().toLowerCase().replace(/^#/,'').replace(/\s+/g,' ').slice(0,30);
 
-const S = { books:[], loaded:false, tab:'suggested', q:'', person:'', tags:new Set(), sort:'new', me: LS.get('bc-name') || '' };
+const S = { open:new Set(), books:[], loaded:false, tab:'suggested', q:'', person:'', tags:new Set(), sort:'new', me: LS.get('bc-name') || '' };
 let store = null, unsub = null;
 
 /* ---------- storage ---------- */
@@ -456,7 +466,7 @@ function cardHTML(b){
       ${b.context ? `<p class="ctx" dir="auto">${esc(b.context)}</p>` : ''}
       ${tags}
     </div>
-  </button>${nx ? `<div class="mv"><button type="button" data-move="${nx[0]}">${nx[1]}</button></div>` : ''}</article>`;
+  </button>${b.summary ? `<div class="sumWrap"><p class="sum${S.open.has(b.id) ? ' full' : ''}" dir="auto">${esc(b.summary)}</p><button type="button" class="more" hidden>${S.open.has(b.id) ? 'Less' : 'More'}</button></div>` : ''}${nx ? `<div class="mv"><button type="button" data-move="${nx[0]}">${nx[1]}</button></div>` : ''}</article>`;
 }
 
 function allTags(list){
@@ -504,6 +514,7 @@ function render(){
 
   const l = filtered();
   $('#list').innerHTML = l.map(cardHTML).join('');
+  requestAnimationFrame(checkMore);
   const empty = $('#empty');
   if(!S.loaded){ empty.hidden = false; empty.innerHTML = '<p>Loading the list…</p>'; }
   else if(!S.books.length){
@@ -519,6 +530,14 @@ function render(){
   else empty.hidden = true;
 }
 
+function checkMore(){
+  document.querySelectorAll('.sum').forEach(p => {
+    const btn = p.nextElementSibling;
+    btn.hidden = !(p.classList.contains('full') || p.scrollHeight > p.clientHeight + 2);
+  });
+}
+addEventListener('resize', () => requestAnimationFrame(checkMore));
+
 /* ---------- filters ---------- */
 $('#tabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if(!t) return; S.tab = t.dataset.tab; if(S.tab === 'read' && S.sort === 'new') { S.sort = 'read'; $('#sort').value = 'read'; } render(); });
 $('#q').addEventListener('input', e => { S.q = e.target.value; render(); });
@@ -527,6 +546,14 @@ $('#sort').addEventListener('change', e => { S.sort = e.target.value; render(); 
 $('#tagFilter').addEventListener('click', e => { const c = e.target.closest('[data-tag]'); if(!c) return; const t = c.dataset.tag; S.tags.has(t) ? S.tags.delete(t) : S.tags.add(t); render(); });
 $('#list').addEventListener('click', e => {
   const c = e.target.closest('.book'); if(!c) return;
+  const more = e.target.closest('.more');
+  if(more){
+    const p = more.previousElementSibling, id = c.dataset.id;
+    const open = !p.classList.contains('full');
+    p.classList.toggle('full', open); more.textContent = open ? 'Less' : 'More';
+    open ? S.open.add(id) : S.open.delete(id);
+    return;
+  }
   const mv = e.target.closest('[data-move]');
   if(mv) move(c.dataset.id, mv.dataset.move);
   else if(e.target.closest('.open')) openEdit(c.dataset.id);
@@ -580,6 +607,30 @@ $('#addBtn').addEventListener('click', () => {
 });
 
 /* search */
+const plain = h => {
+  if(!h) return '';
+  try { return (new DOMParser().parseFromString('<body>' + String(h).replace(/<br\s*\/?>|<\/p>/gi, '\n'), 'text/html').body.textContent || '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 3000); }
+  catch(e) { return String(h).slice(0, 3000); }
+};
+async function olDesc(key){
+  const r = await fetch('https://openlibrary.org' + key + '.json'); if(!r.ok) return '';
+  const j = await r.json(); const d = j.description;
+  return plain(typeof d === 'string' ? d : (d && d.value) || '');
+}
+async function findSummary(title, author){
+  const a = (author || '').split(',')[0].trim();
+  try {
+    const items = await gbSearch('intitle:' + title + (a ? ' inauthor:' + a : ''));
+    const ok = x => x.desc && x.desc.length > 60;
+    const hit = items.find(x => ok(x) && (x.lang === 'en' || x.lang === 'he' || x.lang === 'iw')) || items.find(ok);
+    if(hit) return hit.desc;
+  } catch(e) {}
+  try {
+    const ol = await olSearch(title + (a ? ' ' + a : ''));
+    for(const x of ol.slice(0, 3)) if(x.okey){ const d = await olDesc(x.okey); if(d) return d; }
+  } catch(e) {}
+  return '';
+}
 async function gbSearch(q){
   const u = new URL('https://www.googleapis.com/books/v1/volumes');
   u.searchParams.set('q', q); u.searchParams.set('maxResults', '15'); u.searchParams.set('printType', 'books');
@@ -588,17 +639,17 @@ async function gbSearch(q){
   const j = await r.json();
   return (j.items || []).map(it => {
     const v = it.volumeInfo || {}; const im = v.imageLinks || {};
-    return { title: v.title || '', authors: (v.authors || []).join(', '), year: (v.publishedDate || '').slice(0,4), lang: v.language || '',
+    return { title: v.title || '', authors: (v.authors || []).join(', '), year: (v.publishedDate || '').slice(0,4), lang: v.language || '', desc: plain(v.description),
       cover: (im.thumbnail || im.smallThumbnail || '').replace(/^http:/, 'https:').replace('&edge=curl', '') };
   });
 }
 async function olSearch(q){
   const u = new URL('https://openlibrary.org/search.json');
-  u.searchParams.set('q', q); u.searchParams.set('limit', '12'); u.searchParams.set('fields', 'title,author_name,cover_i,first_publish_year');
+  u.searchParams.set('q', q); u.searchParams.set('limit', '12'); u.searchParams.set('fields', 'key,title,author_name,cover_i,first_publish_year');
   const r = await fetch(u); if(!r.ok) throw new Error('openlibrary ' + r.status);
   const j = await r.json();
   return (j.docs || []).map(d => ({ title: d.title || '', authors: (d.author_name || []).slice(0,3).join(', '),
-    year: d.first_publish_year ? String(d.first_publish_year) : '', cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : '' }));
+    year: d.first_publish_year ? String(d.first_publish_year) : '', okey: /^\/works\/OL\w+$/.test(d.key || '') ? d.key : '', cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : '' }));
 }
 function dedupe(list){
   const m = new Map();
@@ -641,6 +692,15 @@ $('#sRes').addEventListener('click', e => {
     return;
   }
   fillForm(r, false);
+});
+$('#findSum').addEventListener('click', async () => {
+  const btn = $('#findSum'), t = $('#fTitle').value.trim();
+  if(!t){ $('#fTitle').focus(); return; }
+  btn.disabled = true; btn.textContent = 'Searching…';
+  const d = await findSummary(t, $('#fAuthor').value);
+  btn.disabled = false;
+  if(d){ $('#fSummary').value = d; btn.textContent = 'Find summary'; }
+  else btn.textContent = 'None found';
 });
 $('#changeCover').addEventListener('click', () => {
   coverOnly = true;
@@ -686,6 +746,9 @@ function fillForm(b, isManual, existing){
   $('#fReadOn').value = existing ? (existing.readOn || '') : '';
   $('#fCtx').value = existing ? (existing.context || '') : '';
   $('#fNotes').value = existing ? (existing.notes || '') : '';
+  $('#fSummary').value = existing ? (existing.summary || '') : (b.desc || '');
+  $('#findSum').textContent = 'Find summary'; $('#findSum').disabled = false;
+  if(!existing && !b.desc && b.okey) olDesc(b.okey).then(d => { if(d && !$('#fSummary').value) $('#fSummary').value = d; }).catch(() => {});
   $('#fMeet').value = existing ? (existing.meetOn || '') : '';
   $('#fWhere').value = existing ? (existing.meetWhere || '') : '';
   formTags = existing ? [...(existing.tags || [])] : [];
@@ -715,7 +778,7 @@ $('#pForm').addEventListener('submit', async e => {
     title: $('#fTitle').value.trim(), authors: $('#fAuthor').value.trim(), cover: formCover, year: formYear,
     status, suggestedBy: $('#fBy').value.trim(), suggestedOn: $('#fOn').value || today(),
     readOn: status === 'read' ? ($('#fReadOn').value || today()) : '',
-    context: $('#fCtx').value.trim(), tags: formTags.slice(), notes: $('#fNotes').value.trim(),
+    context: $('#fCtx').value.trim(), tags: formTags.slice(), notes: $('#fNotes').value.trim(), summary: $('#fSummary').value.trim().slice(0,3000),
     meetOn: $('#fMeet').value || '', meetWhere: $('#fWhere').value.trim()
   };
   if(!d.title){ $('#fTitle').focus(); return; }
